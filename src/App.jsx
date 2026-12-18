@@ -475,7 +475,7 @@ ${subjectText}`;
   return (
     <div className="min-h-screen bg-emerald-50 text-slate-900 flex flex-col">
       {/* 상단 헤더 */}
-      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 shadow-sm">
+      <header className="sticky top-0 z-30 bg-slate-900 text-white border-b border-slate-800 shadow-sm">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-4">
           <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
             {/* 사이트 제목 */}
@@ -484,10 +484,10 @@ ${subjectText}`;
                 <BookOpen className="w-5 h-5" />
               </div>
               <div>
-                <h1 className="text-lg sm:text-xl font-bold tracking-tight text-slate-900">
+                <h1 className="text-lg sm:text-xl font-bold tracking-tight text-white">
                   영어교육 연구 아카이브
                 </h1>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-slate-300">
                   English Education Research &amp; Content Idea Hub
                 </p>
               </div>
@@ -496,13 +496,13 @@ ${subjectText}`;
             {/* 검색창 + 관리자 로그인 버튼 */}
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
               <div className="relative w-full sm:w-64 md:w-72">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <Search className="w-4 h-4 text-orange-100 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="논문 제목, 태그, 아이디어 검색..."
-                  className="w-full pl-10 pr-4 py-2 text-sm bg-slate-100 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:border-slate-400 transition"
+                  className="w-full pl-10 pr-4 py-2 text-sm bg-orange-500 text-white placeholder-orange-100 border border-orange-400 rounded-xl focus:outline-none focus:bg-orange-600 focus:border-orange-300 transition"
                 />
               </div>
 
@@ -840,10 +840,18 @@ ${subjectText}`;
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                {filteredResearch.map((paper) => (
+                {filteredResearch.map((paper, idx) => {
+                  const borderColors = [
+                    'border-2 border-blue-400 hover:border-blue-500',
+                    'border-2 border-purple-400 hover:border-purple-500',
+                    'border-2 border-emerald-400 hover:border-emerald-500',
+                    'border-2 border-amber-400 hover:border-amber-500',
+                  ];
+                  const cardBorder = borderColors[idx % borderColors.length];
+                  return (
                   <article
                     key={paper.id}
-                    className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm hover:shadow-md hover:border-slate-300 transition flex flex-col justify-between"
+                    className={`bg-white ${cardBorder} rounded-2xl p-6 shadow-sm hover:shadow-md transition flex flex-col justify-between`}
                   >
                     <div>
                       <div className="flex items-center justify-between gap-2 text-xs text-slate-500 mb-2">
@@ -915,7 +923,8 @@ ${subjectText}`;
                       </a>
                     </div>
                   </article>
-                ))}
+                  );
+                })}
               </div>
             )}
           </section>
