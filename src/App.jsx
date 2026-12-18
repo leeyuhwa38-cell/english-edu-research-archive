@@ -576,7 +576,7 @@ ${subjectText}`;
               </div>
               <div>
                 <h1 className="text-lg sm:text-xl font-bold tracking-tight text-white">
-                  영어교육 연구 아카이브
+                  유화쌤의 영어교육 연구 &amp; 수업 아카이브
                 </h1>
                 <p className="text-xs text-slate-300">
                   English Education Research &amp; Content Idea Hub
@@ -1738,7 +1738,7 @@ ${subjectText}`;
       {/* 푸터 */}
       <footer className="border-t border-slate-200 bg-white py-5 mt-12">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 text-center text-xs text-slate-500">
-          © 2026 영어교육 연구 아카이브 · Firebase Firestore &amp; Auth 연동
+          © 2026 유화쌤의 영어교육 연구 &amp; 수업 아카이브 · Firebase &amp; Gemini AI 연동
         </div>
       </footer>
     </div>
