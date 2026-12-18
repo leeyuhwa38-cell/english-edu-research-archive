@@ -1,19 +1,24 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   BookOpen,
+  CheckCircle2,
   Database,
   ExternalLink,
+  KeyRound,
   Lightbulb,
+  Loader2,
   LogIn,
   LogOut,
   Pencil,
   Plus,
   Search,
   ShieldCheck,
+  Sparkles,
   Tag,
   Trash2,
   X,
 } from 'lucide-react';
+import { generateWithGemini } from './utils/gemini';
 import { onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth';
 import {
   addDoc,
@@ -66,6 +71,26 @@ export default function App() {
     content: '',
   });
   const [editingIdeaId, setEditingIdeaId] = useState(null);
+
+  // Gemini AI 설정 및 생성 상태 (관리자 전용, localStorage만 사용)
+  const GEMINI_KEY_STORAGE = 'gemini_api_key_v1';
+  const [geminiKey, setGeminiKey] = useState(() => {
+    try {
+      return localStorage.getItem('gemini_api_key_v1') || '';
+    } catch {
+      return '';
+    }
+  });
+  const [geminiKeyInput, setGeminiKeyInput] = useState('');
+  const [showAiSettings, setShowAiSettings] = useState(false);
+
+  const [aiSourceType, setAiSourceType] = useState('topic'); // 'topic' | 'paper'
+  const [aiTopic, setAiTopic] = useState('');
+  const [aiSelectedPaperId, setAiSelectedPaperId] = useState('');
+  const [aiGenType, setAiGenType] = useState('강의 아이디어');
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiError, setAiError] = useState('');
+  const [aiResult, setAiResult] = useState('');
 
   // 로그인 상태 감시
   useEffect(() => {
@@ -132,11 +157,101 @@ export default function App() {
   const handleLogout = async () => {
     try {
       await signOut(auth);
+      localStorage.removeItem(GEMINI_KEY_STORAGE);
+      setGeminiKey('');
+      setGeminiKeyInput('');
+      setShowAiSettings(false);
       setShowResearchForm(false);
       setEditingResearchId(null);
       setEditingIdeaId(null);
     } catch (error) {
       console.error('로그아웃 실패:', error);
+    }
+  };
+
+  // Gemini API 키 저장 및 삭제
+  const handleSaveGeminiKey = (e) => {
+    e.preventDefault();
+    const trimmed = geminiKeyInput.trim();
+    if (!trimmed) return;
+    localStorage.setItem(GEMINI_KEY_STORAGE, trimmed);
+    setGeminiKey(trimmed);
+    setGeminiKeyInput('');
+    setShowAiSettings(false);
+  };
+
+  const handleDeleteGeminiKey = () => {
+    localStorage.removeItem(GEMINI_KEY_STORAGE);
+    setGeminiKey('');
+    setGeminiKeyInput('');
+  };
+
+  // AI로 아이디어/초고 생성
+  const handleGenerateAi = async () => {
+    if (!isAdmin || aiLoading) return;
+    setAiError('');
+    setAiResult('');
+
+    let subjectText = '';
+    if (aiSourceType === 'paper') {
+      const paper = displayedResearch.find((p) => p.id === aiSelectedPaperId);
+      if (!paper) {
+        setAiError('참고할 연구 자료를 먼저 선택해 주세요.');
+        return;
+      }
+      subjectText = `제목: ${paper.title}\n요약: ${paper.summary}\n상세: ${paper.details || ''}`;
+    } else {
+      if (!aiTopic.trim()) {
+        setAiError('연구 주제나 키워드를 입력해 주세요.');
+        return;
+      }
+      subjectText = aiTopic.trim();
+    }
+
+    const prompt = `당신은 영어교육학과 교수의 연구 및 수업 설계를 돕는 전문 어시스턴트입니다.
+아래 주제(또는 연구 자료)를 바탕으로 [${aiGenType}] 형식의 한국어 초고와 아이디어를 깔끔하게 작성해 주세요.
+구조화된 제목과 핵심 포인트 3~4가지를 포함해 실용적으로 작성해 주세요.
+
+[주제 / 참고 자료]
+${subjectText}`;
+
+    setAiLoading(true);
+    try {
+      const generated = await generateWithGemini({ apiKey: geminiKey, prompt });
+      setAiResult(generated);
+    } catch (err) {
+      setAiError(err.message || 'AI 생성 중 오류가 발생했습니다.');
+    } finally {
+      setAiLoading(false);
+    }
+  };
+
+  // 생성된 AI 결과물을 Firestore 아이디어로 바로 저장
+  const handleSaveAiAsIdea = async () => {
+    if (!isAdmin || !aiResult.trim()) return;
+    const today = new Date().toISOString().slice(0, 10);
+    const paper =
+      aiSourceType === 'paper'
+        ? displayedResearch.find((p) => p.id === aiSelectedPaperId)
+        : null;
+    const autoTitle = paper
+      ? `[AI ${aiGenType}] ${paper.title.slice(0, 30)}...`
+      : `[AI ${aiGenType}] ${aiTopic.trim().slice(0, 30)}`;
+
+    try {
+      await addDoc(collection(db, 'ideas'), {
+        title: autoTitle,
+        category: '연구 노트',
+        content: aiResult.trim(),
+        updatedAt: today,
+        createdAt: serverTimestamp(),
+      });
+      setAiResult('');
+      setAiTopic('');
+      alert('AI가 생성한 초고가 콘텐츠 아이디어 목록에 저장되었습니다!');
+    } catch (error) {
+      console.error('AI 아이디어 저장 오류:', error);
+      alert('저장에 실패했습니다. Firestore 보안 규칙을 확인해 주세요.');
     }
   };
 
@@ -472,17 +587,31 @@ export default function App() {
               </button>
             </nav>
 
-            {/* 관리자 전용: 샘플 데이터 불러오기 작은 버튼 */}
+            {/* 관리자 전용: AI 설정 + 샘플 데이터 불러오기 작은 버튼 */}
             {isAdmin && (
-              <button
-                type="button"
-                onClick={handleSeedSamples}
-                disabled={seeding}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-600 text-xs font-medium transition disabled:opacity-50"
-              >
-                <Database className="w-3.5 h-3.5" />
-                {seeding ? '불러오는 중...' : '샘플 데이터 불러오기'}
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowAiSettings(true)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition ${
+                    geminiKey
+                      ? 'border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100'
+                      : 'border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100'
+                  }`}
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  AI 설정 {geminiKey ? '(연결됨)' : '(키 필요)'}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSeedSamples}
+                  disabled={seeding}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-600 text-xs font-medium transition disabled:opacity-50"
+                >
+                  <Database className="w-3.5 h-3.5" />
+                  {seeding ? '불러오는 중...' : '샘플 데이터 불러오기'}
+                </button>
+              </div>
             )}
           </div>
         </div>
@@ -792,12 +921,130 @@ export default function App() {
           </section>
         ) : (
           <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            {/* 관리자 전용: 작성 / 수정 폼 */}
+            {/* 관리자 전용: AI 생성 + 작성 / 수정 폼 */}
             {isAdmin && (
-              <div className="lg:col-span-5">
+              <div className="lg:col-span-5 space-y-5">
+                {/* AI로 아이디어/초고 생성하기 */}
+                <div className="bg-white border border-blue-200 rounded-2xl p-6 shadow-sm">
+                  <div className="flex items-center justify-between gap-2 mb-4">
+                    <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                      <Sparkles className="w-4 h-4 text-blue-600" />
+                      AI로 아이디어/초고 생성하기
+                    </h2>
+                    <button
+                      type="button"
+                      onClick={() => setShowAiSettings(true)}
+                      className="text-xs font-semibold text-blue-600 hover:underline"
+                    >
+                      {geminiKey ? '키 관리' : 'API 키 입력'}
+                    </button>
+                  </div>
+
+                  <div className="space-y-3">
+                    <div className="flex gap-2 text-xs">
+                      <button
+                        type="button"
+                        onClick={() => setAiSourceType('topic')}
+                        className={`flex-1 py-1.5 rounded-lg font-semibold border transition ${
+                          aiSourceType === 'topic'
+                            ? 'bg-blue-600 text-white border-blue-600'
+                            : 'bg-slate-50 text-slate-600 border-slate-200'
+                        }`}
+                      >
+                        주제 직접 입력
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setAiSourceType('paper')}
+                        className={`flex-1 py-1.5 rounded-lg font-semibold border transition ${
+                          aiSourceType === 'paper'
+                            ? 'bg-blue-600 text-white border-blue-600'
+                            : 'bg-slate-50 text-slate-600 border-slate-200'
+                        }`}
+                      >
+                        기존 연구 자료 선택
+                      </button>
+                    </div>
+
+                    {aiSourceType === 'topic' ? (
+                      <input
+                        type="text"
+                        value={aiTopic}
+                        onChange={(e) => setAiTopic(e.target.value)}
+                        placeholder="예: AI 챗봇을 활용한 대학생 영어 말하기 수업"
+                        className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500"
+                      />
+                    ) : (
+                      <select
+                        value={aiSelectedPaperId}
+                        onChange={(e) => setAiSelectedPaperId(e.target.value)}
+                        className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl bg-white focus:outline-none focus:border-blue-500"
+                      >
+                        <option value="">-- 참고할 연구 자료 선택 --</option>
+                        {displayedResearch.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.title}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+
+                    <select
+                      value={aiGenType}
+                      onChange={(e) => setAiGenType(e.target.value)}
+                      className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl bg-white focus:outline-none focus:border-blue-500"
+                    >
+                      <option value="강의 아이디어">강의 아이디어</option>
+                      <option value="논문/학회 발표 초고">논문/학회 발표 초고</option>
+                      <option value="블로그·SNS 콘텐츠 초고">블로그·SNS 콘텐츠 초고</option>
+                      <option value="핵심 요약">핵심 요약</option>
+                    </select>
+
+                    <button
+                      type="button"
+                      onClick={handleGenerateAi}
+                      disabled={aiLoading}
+                      className="w-full py-2.5 px-4 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-xl transition flex items-center justify-center gap-2 disabled:opacity-60"
+                    >
+                      {aiLoading ? (
+                        <>
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                          Gemini가 초고를 작성 중입니다...
+                        </>
+                      ) : (
+                        <>
+                          <Sparkles className="w-4 h-4" />
+                          AI 생성하기
+                        </>
+                      )}
+                    </button>
+
+                    {aiError && (
+                      <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700">
+                        {aiError}
+                      </div>
+                    )}
+
+                    {aiResult && (
+                      <div className="space-y-2 pt-2 border-t border-slate-100">
+                        <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-700 whitespace-pre-line max-h-60 overflow-y-auto leading-relaxed">
+                          {aiResult}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={handleSaveAiAsIdea}
+                          className="w-full py-2 px-4 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl transition"
+                        >
+                          아이디어로 저장
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
                 <form
                   onSubmit={handleSaveIdea}
-                  className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm sticky top-28"
+                  className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm"
                 >
                   <h2 className="text-base font-bold text-slate-900 mb-4 flex items-center gap-2">
                     <Plus className="w-4 h-4 text-slate-700" />
@@ -1022,6 +1269,102 @@ export default function App() {
                 <ExternalLink className="w-4 h-4" />
               </a>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* 관리자 전용: Gemini API 키 설정 모달 */}
+      {isAdmin && showAiSettings && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setShowAiSettings(false)}
+        >
+          <div
+            className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                <KeyRound className="w-4 h-4 text-blue-600" />
+                Gemini API 키 설정
+              </h2>
+              <button
+                type="button"
+                onClick={() => setShowAiSettings(false)}
+                className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <p className="text-xs text-slate-600 leading-relaxed mb-4">
+              입력하신 API 키는 서버나 GitHub에 저장되지 않고, 오직 현재 브라우저(
+              <code>localStorage</code>)에만 안전하게 보관됩니다.
+            </p>
+
+            <div className="mb-4 p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between text-xs">
+              <span className="font-semibold text-slate-700">연결 상태:</span>
+              {geminiKey ? (
+                <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold">
+                  <CheckCircle2 className="w-4 h-4" />
+                  저장됨 (사용 가능)
+                </span>
+              ) : (
+                <span className="text-amber-600 font-semibold">미설정</span>
+              )}
+            </div>
+
+            <form onSubmit={handleSaveGeminiKey} className="space-y-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  새 Gemini API 키 입력
+                </label>
+                <input
+                  type="password"
+                  value={geminiKeyInput}
+                  onChange={(e) => setGeminiKeyInput(e.target.value)}
+                  placeholder="AIzaSy..."
+                  className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500"
+                />
+              </div>
+
+              <div className="flex items-center justify-between text-xs">
+                <a
+                  href="https://aistudio.google.com/app/apikey"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-blue-600 hover:underline inline-flex items-center gap-1"
+                >
+                  Google AI Studio에서 키 발급받기
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+                {geminiKey && (
+                  <button
+                    type="button"
+                    onClick={handleDeleteGeminiKey}
+                    className="text-red-600 hover:underline font-semibold"
+                  >
+                    저장된 키 삭제
+                  </button>
+                )}
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowAiSettings(false)}
+                  className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100"
+                >
+                  닫기
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold"
+                >
+                  브라우저에 저장
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
