@@ -18,9 +18,11 @@ import {
   Sparkles,
   Tag,
   Trash2,
+  Volume2,
   X,
 } from 'lucide-react';
 import { generateWithGemini } from './utils/gemini';
+import TtsSttLab from './components/TtsSttLab';
 import { onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth';
 import {
   addDoc,
@@ -728,6 +730,19 @@ ${subjectText}`;
                   {materials.filter((m) => m.type === 'conference').length}
                 </span>
               </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab('tts-stt')}
+                className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition ${
+                  activeTab === 'tts-stt'
+                    ? 'bg-white text-slate-900 shadow-sm'
+                    : 'bg-slate-800/70 text-white hover:bg-slate-800'
+                }`}
+              >
+                <Volume2 className="w-4 h-4" />
+                TTS&amp;STT 학습
+              </button>
             </nav>
 
             {/* 관리자 전용: AI 설정 + 샘플 데이터 불러오기 작은 버튼 */}
@@ -1071,8 +1086,9 @@ ${subjectText}`;
               </div>
             )}
           </section>
-        ) : activeTab === 'ideas' ? (
-          <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        ) : activeTab === 'tts-stt' ? (
+          <TtsSttLab />
+        ) : (
             {/* 관리자 전용: AI 생성 + 작성 / 수정 폼 */}
             {isAdmin && (
               <div className="lg:col-span-5 space-y-5">
