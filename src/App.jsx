@@ -1088,7 +1088,8 @@ ${subjectText}`;
           </section>
         ) : activeTab === 'tts-stt' ? (
           <TtsSttLab />
-        ) : (
+        ) : activeTab === 'ideas' ? (
+          <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             {/* 관리자 전용: AI 생성 + 작성 / 수정 폼 */}
             {isAdmin && (
               <div className="lg:col-span-5 space-y-5">
