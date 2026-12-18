@@ -547,8 +547,8 @@ ${subjectText}`;
                 onClick={() => setActiveTab('research')}
                 className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition ${
                   activeTab === 'research'
-                    ? 'bg-slate-900 text-white shadow-sm'
-                    : 'text-slate-600 hover:bg-slate-100'
+                    ? 'bg-white text-slate-900 shadow-sm'
+                    : 'bg-slate-800/70 text-white hover:bg-slate-800'
                 }`}
               >
                 <BookOpen className="w-4 h-4" />
@@ -569,8 +569,8 @@ ${subjectText}`;
                 onClick={() => setActiveTab('ideas')}
                 className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition ${
                   activeTab === 'ideas'
-                    ? 'bg-slate-900 text-white shadow-sm'
-                    : 'text-slate-600 hover:bg-slate-100'
+                    ? 'bg-white text-slate-900 shadow-sm'
+                    : 'bg-slate-800/70 text-white hover:bg-slate-800'
                 }`}
               >
                 <Lightbulb className="w-4 h-4" />
