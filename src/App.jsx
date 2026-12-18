@@ -510,7 +510,7 @@ ${subjectText}`;
     if (!materialForm.title.trim() || !materialForm.description.trim()) return;
 
     const payload = {
-      type: materialType, // 'class' | 'conference'
+      type: materialType,
       title: materialForm.title.trim(),
       subtitle:
         materialForm.subtitle.trim() ||
@@ -617,7 +617,7 @@ ${subjectText}`;
                       로그아웃
                     </button>
                   </div>
-                ) : activeTab === 'ideas' ? (
+                ) : (
                   <button
                     type="button"
                     onClick={handleLogin}
@@ -632,7 +632,7 @@ ${subjectText}`;
 
           {/* 탭 메뉴 */}
           <div className="flex flex-wrap items-center justify-between gap-3 mt-4 pt-3 border-t border-slate-100">
-            <nav className="flex flex-wrap gap-2">
+            <nav className="flex gap-2">
               <button
                 type="button"
                 onClick={() => setActiveTab('research')}
@@ -981,7 +981,7 @@ ${subjectText}`;
                   </p>
                 )}
               </div>
-            ) : activeTab === 'ideas' ? (
+            ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 {filteredResearch.map((paper, idx) => {
                   const borderColors = [
@@ -1126,7 +1126,7 @@ ${subjectText}`;
                         placeholder="예: AI 챗봇을 활용한 대학생 영어 말하기 수업"
                         className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500"
                       />
-                    ) : activeTab === 'ideas' ? (
+                    ) : (
                       <select
                         value={aiSelectedPaperId}
                         onChange={(e) => setAiSelectedPaperId(e.target.value)}
@@ -1163,7 +1163,7 @@ ${subjectText}`;
                           <Loader2 className="w-4 h-4 animate-spin" />
                           Gemini가 초고를 작성 중입니다...
                         </>
-                      ) : activeTab === 'ideas' ? (
+                      ) : (
                         <>
                           <Sparkles className="w-4 h-4" />
                           AI 생성하기
@@ -1301,7 +1301,7 @@ ${subjectText}`;
                     아직 등록된 아이디어가 없습니다.
                   </p>
                 </div>
-              ) : activeTab === 'ideas' ? (
+              ) : (
                 filteredIdeas.map((idea) => (
                   <article
                     key={idea.id}
@@ -1675,7 +1675,7 @@ ${subjectText}`;
                   <CheckCircle2 className="w-4 h-4" />
                   저장됨 (사용 가능)
                 </span>
-              ) : activeTab === 'ideas' ? (
+              ) : (
                 <span className="text-amber-600 font-semibold">미설정</span>
               )}
             </div>
