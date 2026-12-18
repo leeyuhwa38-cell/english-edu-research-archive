@@ -175,21 +175,26 @@ export default function App() {
     }
   };
 
+  // Firestore가 비어 있으면 기본 샘플 데이터를 화면에 바로 표시
+  const displayedResearch =
+    researchList.length > 0 ? researchList : SAMPLE_RESEARCH;
+  const displayedIdeas = ideas.length > 0 ? ideas : INITIAL_IDEAS;
+
   // 연구 자료 태그 목록 추출
   const allTags = useMemo(() => {
     const tagSet = new Set();
-    researchList.forEach((item) => {
+    displayedResearch.forEach((item) => {
       if (Array.isArray(item.tags)) {
         item.tags.forEach((t) => tagSet.add(t));
       }
     });
     return ['전체', ...Array.from(tagSet)];
-  }, [researchList]);
+  }, [displayedResearch]);
 
   // 연구 자료 필터링
   const filteredResearch = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return researchList.filter((item) => {
+    return displayedResearch.filter((item) => {
       const tags = Array.isArray(item.tags) ? item.tags : [];
       const matchesTag = selectedTag === '전체' || tags.includes(selectedTag);
       const matchesQuery =
@@ -200,19 +205,19 @@ export default function App() {
         tags.some((t) => t.toLowerCase().includes(q));
       return matchesTag && matchesQuery;
     });
-  }, [researchList, searchQuery, selectedTag]);
+  }, [displayedResearch, searchQuery, selectedTag]);
 
   // 콘텐츠 아이디어 필터링
   const filteredIdeas = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return ideas;
-    return ideas.filter(
+    if (!q) return displayedIdeas;
+    return displayedIdeas.filter(
       (item) =>
         (item.title || '').toLowerCase().includes(q) ||
         (item.content || '').toLowerCase().includes(q) ||
         (item.category || '').toLowerCase().includes(q)
     );
-  }, [ideas, searchQuery]);
+  }, [displayedIdeas, searchQuery]);
 
   // 연구 자료 저장/수정
   const handleSaveResearch = async (e) => {
