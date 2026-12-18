@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   Database,
   ExternalLink,
+  GraduationCap,
   KeyRound,
   Lightbulb,
   Loader2,
@@ -11,6 +12,7 @@ import {
   LogOut,
   Pencil,
   Plus,
+  Presentation,
   Search,
   ShieldCheck,
   Sparkles,
@@ -48,8 +50,18 @@ export default function App() {
   // Firestore 데이터 상태
   const [researchList, setResearchList] = useState([]);
   const [ideas, setIdeas] = useState([]);
+  const [materials, setMaterials] = useState([]);
   const [dataLoading, setDataLoading] = useState(true);
   const [seeding, setSeeding] = useState(false);
+
+  // 영어수업 자료 / 학회 자료 작성·수정 폼 상태 (관리자 전용)
+  const [materialForm, setMaterialForm] = useState({
+    title: '',
+    subtitle: '',
+    description: '',
+    link: '',
+  });
+  const [editingMaterialId, setEditingMaterialId] = useState(null);
 
   // 연구 자료 작성/수정 폼 상태 (관리자 전용)
   const [showResearchForm, setShowResearchForm] = useState(false);
@@ -138,9 +150,28 @@ export default function App() {
       }
     );
 
+    const qMaterials = query(
+      collection(db, 'materials'),
+      orderBy('createdAt', 'desc')
+    );
+    const unsubMaterials = onSnapshot(
+      qMaterials,
+      (snapshot) => {
+        const items = snapshot.docs.map((d) => ({
+          id: d.id,
+          ...d.data(),
+        }));
+        setMaterials(items);
+      },
+      (error) => {
+        console.error('자료 불러오기 오류:', error);
+      }
+    );
+
     return () => {
       unsubResearch();
       unsubIdeas();
+      unsubMaterials();
     };
   }, []);
 
@@ -472,6 +503,66 @@ ${subjectText}`;
     setIdeaForm({ title: '', category: '대학영어', content: '' });
   };
 
+  // 영어수업 자료 / 학회 자료 저장·수정·삭제
+  const handleSaveMaterial = async (e, materialType) => {
+    e.preventDefault();
+    if (!isAdmin) return;
+    if (!materialForm.title.trim() || !materialForm.description.trim()) return;
+
+    const payload = {
+      type: materialType, // 'class' | 'conference'
+      title: materialForm.title.trim(),
+      subtitle:
+        materialForm.subtitle.trim() ||
+        (materialType === 'class' ? '영어수업 자료' : '학회 발표 자료'),
+      description: materialForm.description.trim(),
+      link: materialForm.link.trim() || '',
+      updatedAt: new Date().toISOString().slice(0, 10),
+    };
+
+    try {
+      if (editingMaterialId) {
+        await updateDoc(doc(db, 'materials', editingMaterialId), payload);
+        setEditingMaterialId(null);
+      } else {
+        await addDoc(collection(db, 'materials'), {
+          ...payload,
+          createdAt: serverTimestamp(),
+        });
+      }
+      setMaterialForm({ title: '', subtitle: '', description: '', link: '' });
+    } catch (error) {
+      console.error('자료 저장 오류:', error);
+      alert('저장에 실패했습니다. Firestore 보안 규칙을 확인해 주세요.');
+    }
+  };
+
+  const handleEditMaterial = (item) => {
+    setEditingMaterialId(item.id);
+    setMaterialForm({
+      title: item.title || '',
+      subtitle: item.subtitle || '',
+      description: item.description || '',
+      link: item.link || '',
+    });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleDeleteMaterial = async (id) => {
+    if (!isAdmin) return;
+    if (!window.confirm('이 자료를 삭제하시겠습니까?')) return;
+    try {
+      await deleteDoc(doc(db, 'materials', id));
+      if (editingMaterialId === id) {
+        setEditingMaterialId(null);
+        setMaterialForm({ title: '', subtitle: '', description: '', link: '' });
+      }
+    } catch (error) {
+      console.error('자료 삭제 오류:', error);
+      alert('삭제에 실패했습니다.');
+    }
+  };
+
   return (
     <div className="min-h-screen bg-emerald-50 text-slate-900 flex flex-col">
       {/* 상단 헤더 */}
@@ -526,7 +617,7 @@ ${subjectText}`;
                       로그아웃
                     </button>
                   </div>
-                ) : (
+                ) : activeTab === 'ideas' ? (
                   <button
                     type="button"
                     onClick={handleLogin}
@@ -541,7 +632,7 @@ ${subjectText}`;
 
           {/* 탭 메뉴 */}
           <div className="flex flex-wrap items-center justify-between gap-3 mt-4 pt-3 border-t border-slate-100">
-            <nav className="flex gap-2">
+            <nav className="flex flex-wrap gap-2">
               <button
                 type="button"
                 onClick={() => setActiveTab('research')}
@@ -583,6 +674,58 @@ ${subjectText}`;
                   }`}
                 >
                   {ideas.length}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('class');
+                  setEditingMaterialId(null);
+                  setMaterialForm({ title: '', subtitle: '', description: '', link: '' });
+                }}
+                className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition ${
+                  activeTab === 'class'
+                    ? 'bg-white text-slate-900 shadow-sm'
+                    : 'bg-slate-800/70 text-white hover:bg-slate-800'
+                }`}
+              >
+                <GraduationCap className="w-4 h-4" />
+                영어수업 자료
+                <span
+                  className={`text-xs px-1.5 py-0.5 rounded-full ${
+                    activeTab === 'class'
+                      ? 'bg-slate-700 text-slate-200'
+                      : 'bg-slate-200 text-slate-700'
+                  }`}
+                >
+                  {materials.filter((m) => m.type === 'class').length}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('conference');
+                  setEditingMaterialId(null);
+                  setMaterialForm({ title: '', subtitle: '', description: '', link: '' });
+                }}
+                className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition ${
+                  activeTab === 'conference'
+                    ? 'bg-white text-slate-900 shadow-sm'
+                    : 'bg-slate-800/70 text-white hover:bg-slate-800'
+                }`}
+              >
+                <Presentation className="w-4 h-4" />
+                학회 자료
+                <span
+                  className={`text-xs px-1.5 py-0.5 rounded-full ${
+                    activeTab === 'conference'
+                      ? 'bg-slate-700 text-slate-200'
+                      : 'bg-slate-200 text-slate-700'
+                  }`}
+                >
+                  {materials.filter((m) => m.type === 'conference').length}
                 </span>
               </button>
             </nav>
@@ -838,7 +981,7 @@ ${subjectText}`;
                   </p>
                 )}
               </div>
-            ) : (
+            ) : activeTab === 'ideas' ? (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 {filteredResearch.map((paper, idx) => {
                   const borderColors = [
@@ -928,7 +1071,7 @@ ${subjectText}`;
               </div>
             )}
           </section>
-        ) : (
+        ) : activeTab === 'ideas' ? (
           <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             {/* 관리자 전용: AI 생성 + 작성 / 수정 폼 */}
             {isAdmin && (
@@ -983,7 +1126,7 @@ ${subjectText}`;
                         placeholder="예: AI 챗봇을 활용한 대학생 영어 말하기 수업"
                         className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500"
                       />
-                    ) : (
+                    ) : activeTab === 'ideas' ? (
                       <select
                         value={aiSelectedPaperId}
                         onChange={(e) => setAiSelectedPaperId(e.target.value)}
@@ -1020,7 +1163,7 @@ ${subjectText}`;
                           <Loader2 className="w-4 h-4 animate-spin" />
                           Gemini가 초고를 작성 중입니다...
                         </>
-                      ) : (
+                      ) : activeTab === 'ideas' ? (
                         <>
                           <Sparkles className="w-4 h-4" />
                           AI 생성하기
@@ -1158,7 +1301,7 @@ ${subjectText}`;
                     아직 등록된 아이디어가 없습니다.
                   </p>
                 </div>
-              ) : (
+              ) : activeTab === 'ideas' ? (
                 filteredIdeas.map((idea) => (
                   <article
                     key={idea.id}
@@ -1204,6 +1347,220 @@ ${subjectText}`;
                     </p>
                   </article>
                 ))
+              )}
+            </div>
+          </section>
+        ) : (
+          <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            {isAdmin && (
+              <div className="lg:col-span-5">
+                <form
+                  onSubmit={(e) => handleSaveMaterial(e, activeTab)}
+                  className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm sticky top-28 space-y-4"
+                >
+                  <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                    <Plus className="w-4 h-4 text-slate-700" />
+                    {editingMaterialId
+                      ? '자료 수정하기'
+                      : activeTab === 'class'
+                      ? '새 영어수업 자료 등록'
+                      : '새 학회 자료 등록'}
+                  </h2>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      제목 *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={materialForm.title}
+                      onChange={(e) =>
+                        setMaterialForm((p) => ({ ...p, title: e.target.value }))
+                      }
+                      placeholder={
+                        activeTab === 'class'
+                          ? '예: 2026-1학기 교양영어 말하기 활동지'
+                          : '예: 2026 한국영어교육학회 발표 슬라이드'
+                      }
+                      className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-slate-500"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      대상 / 학회명
+                    </label>
+                    <input
+                      type="text"
+                      value={materialForm.subtitle}
+                      onChange={(e) =>
+                        setMaterialForm((p) => ({
+                          ...p,
+                          subtitle: e.target.value,
+                        }))
+                      }
+                      placeholder={
+                        activeTab === 'class'
+                          ? '예: 대학 교양영어 · 초급'
+                          : '예: KATE 국제학술대회'
+                      }
+                      className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-slate-500"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      자료 설명 *
+                    </label>
+                    <textarea
+                      required
+                      rows={4}
+                      value={materialForm.description}
+                      onChange={(e) =>
+                        setMaterialForm((p) => ({
+                          ...p,
+                          description: e.target.value,
+                        }))
+                      }
+                      placeholder="수업 활용 방법이나 학회 발표 핵심 내용을 적어주세요."
+                      className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-slate-500 resize-y"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      외부 링크 (Google Drive, 발표자료 URL)
+                    </label>
+                    <input
+                      type="url"
+                      value={materialForm.link}
+                      onChange={(e) =>
+                        setMaterialForm((p) => ({ ...p, link: e.target.value }))
+                      }
+                      placeholder="https://..."
+                      className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-slate-500"
+                    />
+                  </div>
+
+                  <div className="flex gap-2">
+                    <button
+                      type="submit"
+                      className="flex-1 py-2.5 px-4 bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold rounded-xl transition"
+                    >
+                      {editingMaterialId ? '수정 완료' : '자료 등록'}
+                    </button>
+                    {editingMaterialId && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingMaterialId(null);
+                          setMaterialForm({
+                            title: '',
+                            subtitle: '',
+                            description: '',
+                            link: '',
+                          });
+                        }}
+                        className="py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold rounded-xl transition"
+                      >
+                        취소
+                      </button>
+                    )}
+                  </div>
+                </form>
+              </div>
+            )}
+
+            <div
+              className={`${
+                isAdmin ? 'lg:col-span-7' : 'lg:col-span-12'
+              } space-y-4`}
+            >
+              {materials
+                .filter((m) => m.type === activeTab)
+                .filter((m) => {
+                  const q = searchQuery.trim().toLowerCase();
+                  if (!q) return true;
+                  return (
+                    (m.title || '').toLowerCase().includes(q) ||
+                    (m.subtitle || '').toLowerCase().includes(q) ||
+                    (m.description || '').toLowerCase().includes(q)
+                  );
+                }).length === 0 ? (
+                <div className="bg-white border border-slate-200 rounded-2xl p-12 text-center">
+                  <p className="text-slate-500 text-sm">
+                    아직 등록된{' '}
+                    {activeTab === 'class' ? '영어수업 자료' : '학회 자료'}가
+                    없습니다.
+                  </p>
+                </div>
+              ) : (
+                materials
+                  .filter((m) => m.type === activeTab)
+                  .filter((m) => {
+                    const q = searchQuery.trim().toLowerCase();
+                    if (!q) return true;
+                    return (
+                      (m.title || '').toLowerCase().includes(q) ||
+                      (m.subtitle || '').toLowerCase().includes(q) ||
+                      (m.description || '').toLowerCase().includes(q)
+                    );
+                  })
+                  .map((item) => (
+                    <article
+                      key={item.id}
+                      className="bg-white border-2 border-blue-300 rounded-2xl p-6 shadow-sm"
+                    >
+                      <div className="flex items-start justify-between gap-3 mb-2">
+                        <div className="flex items-center gap-2">
+                          <span className="px-2.5 py-1 bg-blue-600 text-white text-xs font-medium rounded-md">
+                            {item.subtitle}
+                          </span>
+                          <span className="text-xs text-slate-400">
+                            {item.updatedAt}
+                          </span>
+                        </div>
+                        {isAdmin && (
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => handleEditMaterial(item)}
+                              title="수정"
+                              className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition"
+                            >
+                              <Pencil className="w-4 h-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteMaterial(item.id)}
+                              title="삭제"
+                              className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                      <h3 className="text-base font-bold text-slate-900 mb-2">
+                        {item.title}
+                      </h3>
+                      <p className="text-sm text-slate-600 leading-relaxed whitespace-pre-line mb-4">
+                        {item.description}
+                      </p>
+                      {item.link && (
+                        <a
+                          href={item.link}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition"
+                        >
+                          자료 링크 열기
+                          <ExternalLink className="w-3.5 h-3.5" />
+                        </a>
+                      )}
+                    </article>
+                  ))
               )}
             </div>
           </section>
@@ -1318,7 +1675,7 @@ ${subjectText}`;
                   <CheckCircle2 className="w-4 h-4" />
                   저장됨 (사용 가능)
                 </span>
-              ) : (
+              ) : activeTab === 'ideas' ? (
                 <span className="text-amber-600 font-semibold">미설정</span>
               )}
             </div>
