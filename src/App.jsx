@@ -62,7 +62,7 @@ export default function App() {
   // 콘텐츠 아이디어 작성/수정 폼 상태 (관리자 전용)
   const [ideaForm, setIdeaForm] = useState({
     title: '',
-    category: '수업 설계',
+    category: '대학영어',
     content: '',
   });
   const [editingIdeaId, setEditingIdeaId] = useState(null);
@@ -315,7 +315,7 @@ export default function App() {
           createdAt: serverTimestamp(),
         });
       }
-      setIdeaForm({ title: '', category: '수업 설계', content: '' });
+      setIdeaForm({ title: '', category: '대학영어', content: '' });
     } catch (error) {
       console.error('아이디어 저장 오류:', error);
       alert('저장에 실패했습니다. Firestore 보안 규칙을 확인해 주세요.');
@@ -339,7 +339,7 @@ export default function App() {
       await deleteDoc(doc(db, 'ideas', id));
       if (editingIdeaId === id) {
         setEditingIdeaId(null);
-        setIdeaForm({ title: '', category: '수업 설계', content: '' });
+        setIdeaForm({ title: '', category: '대학영어', content: '' });
       }
     } catch (error) {
       console.error('아이디어 삭제 오류:', error);
@@ -349,7 +349,7 @@ export default function App() {
 
   const handleCancelIdeaEdit = () => {
     setEditingIdeaId(null);
-    setIdeaForm({ title: '', category: '수업 설계', content: '' });
+    setIdeaForm({ title: '', category: '대학영어', content: '' });
   };
 
   return (
@@ -835,10 +835,12 @@ export default function App() {
                         }
                         className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl bg-white focus:outline-none focus:border-slate-500"
                       >
-                        <option value="수업 설계">수업 설계</option>
+                        <option value="초등영어">초등영어</option>
+                        <option value="중등영어">중등영어</option>
+                        <option value="대학영어">대학영어</option>
+                        <option value="예비교사 교육">예비교사 교육</option>
+                        <option value="수업 설계 · 교재">수업 설계 · 교재</option>
                         <option value="연구 노트">연구 노트</option>
-                        <option value="교재 개발">교재 개발</option>
-                        <option value="발표/칼럼 초고">발표/칼럼 초고</option>
                       </select>
                     </div>
 
